@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carregando...</title>
+    <style>
+        body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+    </style>
+</head>
+<body>
+
+<script type="module">
+  // Importa as funções do Firebase v9 (Modular)
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+  import { getDatabase, ref, set, push } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAxAb-Ti0vd-3aNR7uwVoX5W8ejyCeLShA",
+    authDomain: "applog-de947.firebaseapp.com",
+    databaseURL: "https://applog-de947-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "applog-de947",
+    storageBucket: "applog-de947.firebasestorage.app",
+    messagingSenderId: "192622852754",
+    appId: "1:192622852754:web:533820d1bb7b531cea844b"
+  };
+
+  // Inicializa Firebase
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // Função para pegar ID único baseado em Canvas (Fingerprint)
+  async function getCanvasFingerprint() {
+      try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          ctx.textBaseline = "top";
+          ctx.font = "14px Arial";
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = "#f60";
+          ctx.fillRect(125, 1, 62, 20);
+          ctx.fillStyle = "#069";
+          ctx.fillText("DeviceID", 2, 15);
+          ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
+          ctx.fillText("DeviceID", 4, 17);
+          return btoa(canvas.toDataURL());
+      } catch (e) {
+          return "fp_error";
+      }
+  }
+
+    // Função principal de coleta
+    async function collectAndSend() {
+        const fp = await getCanvasFingerprint();
+        
+        // Dados Básicos
+        const ua = navigator.userAgent;
+        const platform = navigator.platform || navigator.userAgentData?.platform || "Unknown";
+        
+        // Bateria
+        let batteryLevel = "N/A";
+        let charging = false;
+        if (navigator.getBattery) {
+            try {
+                const battery = await navigator.getBattery();
+                batteryLevel = battery.level * 100 + "%";
+                charging = battery.charging ? "Sim" : "Não";
+            } catch(e){}
+        }
+
+        // Memória e Processador
+        const cores = navigator.hardwareConcurrency || "N/A";
+        const ram = navigator.deviceMemory ? navigator.deviceMemory + " GB" : "N/A";
+
+        // Conexão
+        const conn = navigator.connection ? navigator.connection.effectiveType : "N/A";
+        const downlink = navigator.connection ? navigator.connection.downlink + " Mbps" : "N/A";
+
+        // TELA
+        const screenRes = screen.width + "x" + screen.height;
+        const availRes = screen.availWidth + "x" + screen.availHeight;
+        const colorDepth = screen.colorDepth + "-bit";
+        const pixelRatio = window.devicePixelRatio;
+
+        // Coleta Final
+        const deviceData = {
+            timestamp: new Date().toISOString(),
+            userAgent: ua,
+            platform: platform,
+            fingerprint: fp, // ID Único
+            
+            // Hardware
+            cpuCores: cores,
+            ram: ram,
+            
+            // Tela
+            resolution: screenRes,
+            availableResolution: availRes,
+            colorDepth: colorDepth,
+            pixelRatio: pixelRatio,
+            orientation: screen.orientation ? screen.orientation.type : "N/A",
+
+            // Rede
+            connection: conn,
+            speed: downlink,
+            ip: "Detectando...", // O Firebase não pega IP nativamente sem Cloud Function, mas podemos deixar aqui
+
+            // Sistema
+            language: navigator.language,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            battery: batteryLevel,
+            charging: charging,
+
+            // Extras
+            cookiesEnabled: navigator.cookieEnabled,
+            touchSupport: ("ontouchstart" in window) ? "Sim" : "Não",
+            maxTouchPoints: navigator.maxTouchPoints
+        };
+
+        // Envia para o Firebase Realtime Database
+        // Isso criará uma nova entrada na raiz "/" do seu banco
+        try {
+            await set(ref(db, 'logs/' + Date.now()), deviceData);
+            console.log("Dados enviados!");
+        } catch (error) {
+            console.error("Erro ao enviar:", error);
+        }
+    }
+
+    // Executa ao carregar
+    collectAndSend();
+</script>
+
+</body>
+</html>
